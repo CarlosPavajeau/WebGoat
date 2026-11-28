@@ -139,6 +139,23 @@ class FileServerTest {
     }
   }
 
+  @Test
+  @DisplayName("A file name with path segments cannot escape the user directory")
+  void shouldNotWriteOutsideUserDirectory() throws Exception {
+    var traversalFile =
+        new MockMultipartFile(
+            "file", "../../evil.txt", "text/plain", "evil".getBytes(StandardCharsets.UTF_8));
+
+    mockMvc
+        .perform(multipart("/fileupload").file(traversalFile).principal(AUTHENTICATION))
+        .andExpect(status().is3xxRedirection())
+        .andExpect(redirectedUrl("files?uploadSuccess=File+uploaded+successful"));
+
+    Assertions.assertThat(fileServerLocation.resolve("evil.txt")).doesNotExist();
+    Assertions.assertThat(fileServerLocation.getParent().resolve("evil.txt")).doesNotExist();
+    Assertions.assertThat(userDirectory().resolve("evil.txt")).content().isEqualTo("evil");
+  }
+
   private MockMultipartFile emptyUpload() {
     return new MockMultipartFile("file", "", "application/octet-stream", new byte[0]);
   }
